@@ -1,70 +1,45 @@
-# Getting Started with Create React App
+# Dream Team Transfers app
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+The React app lets Premier League fans rebuild a squad in the 2026/27 edition. It runs the transfer rules and saves progress in the browser. [Project overview](../README.md) · [Hosted simulator](https://dream-team-transfers.netlify.app/)
 
-## Available Scripts
+## Run locally
 
-In the project directory, you can run:
+From this directory, use Node.js and npm to install the dependencies pinned in the lockfile.
 
-### `npm start`
+```bash
+npm ci
+npm start
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+Open [localhost:3000](http://localhost:3000). Run `npm run build` to produce the static bundle in `build/`. For static hosting, configure a fallback to `index.html` so React Router can handle direct visits and refreshes on app routes.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## App workflows
 
-### `npm test`
+- **Starting Eleven** renders the selected formation and pitch. Desktop users drag players into slots. Mobile users tap a slot and choose from the squad. [Lineup and formations](src/components/DreamTeam/StartingEleven/StartingEleven.js) · [Formation definitions](src/utils/formations.js)
+- **Squad List** displays the active roster and allows sales and kit-number changes. Selling a player moves their listed value from squad valuation to the available budget and clears any lineup slot they occupy. [Squad List](src/components/DreamTeam/SquadList/SquadList.js)
+- **Player Market** filters the catalog by name, league, club, nationality, position, and listed value. The saved budget is checked before a signing is written. [Player Market](src/components/DreamTeam/PlayerMarket/PlayerMarket.js) · [Transfer operations](src/db/db-utils.js)
+- **Transfer Summary** looks up bought and sold players by ID and adds up their listed values to calculate net spend or profit. Selling a player signed during the simulation removes that signing from the summary. [Transfer Summary](src/components/DreamTeam/TransferSummary/TransferSummary.js) · [Sale handling](src/db/db-utils.js)
+- **Export Team** uses the browser’s Canvas API to draw the current starting lineup and download a PNG. It prefers bundled WebP crests, flags, and portraits, can try remote image URLs as fallbacks, and uses player initials when a portrait is unavailable. [Lineup export](src/components/DreamTeam/StartingEleven/StartingEleven.js#L605)
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Catalog and save data
 
-### `npm run build`
+The React views load `players.csv`, `teams.csv`, `positions.csv`, and `nations.csv` from `public/` via the browser’s Fetch API. Player records point to club, league, position, and nation IDs. The bundled `leagues.csv` is part of the snapshot, and the market uses its own league labels and filter options. [App data loading and routes](src/components/DreamTeam/DreamTeam.js) · [CSV loader](src/utils/parse-csv.js) · [Player Market](src/components/DreamTeam/PlayerMarket/PlayerMarket.js)
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+PouchDB opens the browser-local `dtt_database` through IndexedDB. Its `dtt_data` document holds the selected club, budget, squad valuation, formation, lineup slots, kit-number overrides, and lists of bought and sold player IDs. Squad and lineup views combine the original roster with the saved changes. A signing debits the budget and adds the player’s ID in the same document write. [Save and transfer operations](src/db/db-utils.js)
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Regenerate export assets
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Run the generator from this directory after a [season refresh](../transfermarkt_scraper/README.md). It reads image URLs from the public CSVs, uses Node.js Fetch to download the images, and resizes and converts them to ID-keyed WebP files with Sharp.
 
-### `npm run eject`
+```bash
+npm run generate-assets -- --force
+```
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Review the generator’s failure counts and spot-check the new images before publishing. For a targeted refresh, use flags such as `--only=teams --teams=0`. [Asset generation script](scripts/generate-export-assets.mjs)
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Smoke test
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+1. Open the app at its root in a fresh browser profile and pick a club. Note its starting budget.
+2. Sell a player from the Squad List and sign a player you can afford from the Player Market. Check both entries, the budget, and net spend in Transfer Summary.
+3. Choose a formation and assign a player to the starting XI. Reload from the app root and confirm that the formation and assignment return.
+4. Select **Export Team** on desktop or **Share Export** on mobile. Open the downloaded PNG and check that it shows the selected formation and players.
